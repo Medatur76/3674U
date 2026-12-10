@@ -76,7 +76,7 @@ void opcontrol(void);
 /**
  * You can add C++-only headers here
  */
-//#include <iostream>
+#include <atomic>
 #endif
 
 //Contains all physical objects that the code will interact with

@@ -12,6 +12,8 @@ T max(T x, T y) {
 	return x > y ? x : y;
 }
 
+std::atomic<Hardware::_CascadeState> Hardware::cascadeState{Hardware::_CascadeState::NOTZEROED};
+
 //The index of the current selected auton in the list
 unsigned int selected_auton = 0;
 //A list of string representations for each auton
@@ -65,7 +67,10 @@ void initialize() {
 	pros::lcd::register_btn2_cb(on_right_button);
 	pros::lcd::set_text(2, selected_auton[autons]);
 
-	Hardware::cascadeSensor.reset();
+	if (!Hardware::cascadeZero.get_value()) {
+		Hardware::cascadeState.store(Hardware::_CascadeState::ZEROED);
+		Hardware::cascadeRotation.reset_position();
+	}
 }
 
 /**
@@ -118,17 +123,28 @@ void opcontrol() {
 	pros::Controller master(pros::E_CONTROLLER_MASTER);
 
 	while (true) {
-		// Arcade control scheme aka witchcraft incarnate
+		// Arcade control scheme aka witchcraft incarnate DO NOT TOUCH
 		int turn = master.get_analog(ANALOG_LEFT_Y);    // Gets amount forward/backward from left joystick (dont ask)
 		int dir = -master.get_analog(ANALOG_RIGHT_X);  // Gets the turn left/right from right joystick (dont ask)
 		Hardware::left_motors.move(dir - turn);                      // Sets left motor voltage
 		Hardware::right_motors.move(dir + turn);                     // Sets right motor voltage
 
-		bool up = master.get_digital(DIGITAL_R1); // Gets whether driver wants to move cascade up or not via the R1 button
-		if (!up || (up && Hardware::cascadeSensor.get_angle() < CASCADEMAXROTATION)) Hardware::cascade.move(up - master.get_digital(DIGITAL_R2)); // More witch craft which says blocks the cascade from overshooting and maps R2 to downward movement
+		if (master.get_digital(DIGITAL_B)) Hardware::zeroCascade();
 		
-		if ((master.get_digital(DIGITAL_L1) && !Hardware::clawClosed) || (master.get_digital(DIGITAL_L2) && Hardware::clawClosed)) Hardware::claw.move(Hardware::clawPositions[Hardware::clawClosed ^= 1]); //Even more witch craft to toggle claw with L1 and L2 to close and open respectively 
-		
+		int32_t up = master.get_digital(DIGITAL_R1), down = master.get_digital(DIGITAL_R2);
+
+		Hardware::_CascadeState state = Hardware::cascadeState.load();
+
+		if (state != Hardware::_CascadeState::ZEROED && (up || down)) master.rumble(state == Hardware::_CascadeState::NOTZEROED ? "..." : "---");
+		else if (state == Hardware::_CascadeState::ZEROED) {
+			int32_t rotation = Hardware::cascadeRotation.get_position();
+			if (down) down = rotation > CASCADEROTATIONMARGIN;
+			if (up) up = rotation < CASCADEMAXROTATION - CASCADEROTATIONMARGIN;
+		}
+		if (state != Hardware::_CascadeState::ZEROING) Hardware::cascade.move(127 * (up - down));
+
+		Hardware::claw.move(127 * (master.get_digital(DIGITAL_L1) - master.get_digital(DIGITAL_L2)));
+
 		pros::delay(20);                               // Run for 20 ms then update
 	}
 }
