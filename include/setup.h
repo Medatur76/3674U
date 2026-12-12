@@ -9,7 +9,7 @@ extern pros::MotorGroup right_motors;
 
 extern pros::MotorGroup cascade;
 #define CASCADEMAXROTATION 300000
-#define CASCADEROTATIONMARGIN 50
+#define CASCADEROTATIONMARGIN 200
 extern pros::Rotation cascadeRotation;
 extern pros::adi::Button cascadeZero;
 //TODO set this in initialize

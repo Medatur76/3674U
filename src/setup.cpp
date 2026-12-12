@@ -7,29 +7,30 @@
 pros::MotorGroup Hardware::left_motors({10, 17});
 pros::MotorGroup Hardware::right_motors({1, 18});
 
-pros::MotorGroup Hardware::cascade({15, -19});
-pros::Rotation Hardware::cascadeRotation(-2);
+pros::MotorGroup Hardware::cascade({-15, 19});
+pros::Rotation Hardware::cascadeRotation(2);
 pros::adi::Button Hardware::cascadeZero('E');
 void task() {
     Hardware::cascadeState.store(Hardware::_CascadeState::ZEROING);
 
-    if (!cascadeZero.get_value()) {
-        cascade.move(127);
-        while (!cascadeZero.get_value()) pros::delay(10);
-        cascade.move(0);
+    if (Hardware::cascadeZero.get_value()) {
+        Hardware::cascade.move(127);
+        while (Hardware::cascadeZero.get_value()) pros::delay(10);
+        Hardware::cascade.move(0);
     }
 
-    cascade.move(-65);
-    while (cascadeZero.get_value()) pros::delay(5);
-    cascade.move(0);
+    Hardware::cascade.move(-65);
+    while (!Hardware::cascadeZero.get_value()) pros::delay(5);
+    Hardware::cascade.move(0);
 
-    cascadeRotation.reset_position();
+    while (Hardware::cascade.get_actual_velocity()) pros::delay(100);
+
+    Hardware::cascadeRotation.reset_position();
 
     Hardware::cascadeState.store(Hardware::_CascadeState::ZEROED);
 }
-pros::task_t zeroCascadeTask = pros::Task::create(&task, "Cascade Zeroing");
-pros::Task zeroCascade() {
-    return pros::Task(zeroCascadeTask);
+pros::Task Hardware::zeroCascade() {
+    return pros::Task(task, "Cascade Zeroing");
 }
 
 pros::Motor Hardware::claw(-4);

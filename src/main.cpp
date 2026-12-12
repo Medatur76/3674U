@@ -67,7 +67,7 @@ void initialize() {
 	pros::lcd::register_btn2_cb(on_right_button);
 	pros::lcd::set_text(2, selected_auton[autons]);
 
-	if (!Hardware::cascadeZero.get_value()) {
+	if (Hardware::cascadeZero.get_value()) {
 		Hardware::cascadeState.store(Hardware::_CascadeState::ZEROED);
 		Hardware::cascadeRotation.reset_position();
 	}
@@ -128,20 +128,25 @@ void opcontrol() {
 		int dir = -master.get_analog(ANALOG_RIGHT_X);  // Gets the turn left/right from right joystick (dont ask)
 		Hardware::left_motors.move(dir - turn);                      // Sets left motor voltage
 		Hardware::right_motors.move(dir + turn);                     // Sets right motor voltage
-
-		if (master.get_digital(DIGITAL_B)) Hardware::zeroCascade();
 		
 		int32_t up = master.get_digital(DIGITAL_R1), down = master.get_digital(DIGITAL_R2);
 
 		Hardware::_CascadeState state = Hardware::cascadeState.load();
+		int32_t rotation = Hardware::cascadeRotation.get_position();
+
+		pros::lcd::print(3, "%d", Hardware::cascadeZero.get_value());
+		pros::lcd::print(4, "%d", rotation);
 
 		if (state != Hardware::_CascadeState::ZEROED && (up || down)) master.rumble(state == Hardware::_CascadeState::NOTZEROED ? "..." : "---");
 		else if (state == Hardware::_CascadeState::ZEROED) {
-			int32_t rotation = Hardware::cascadeRotation.get_position();
 			if (down) down = rotation > CASCADEROTATIONMARGIN;
 			if (up) up = rotation < CASCADEMAXROTATION - CASCADEROTATIONMARGIN;
 		}
-		if (state != Hardware::_CascadeState::ZEROING) Hardware::cascade.move(127 * (up - down));
+
+		if (state != Hardware::_CascadeState::ZEROING) {
+			if (master.get_digital(DIGITAL_B)) Hardware::zeroCascade();
+			else Hardware::cascade.move(127 * (up - down));
+		}
 
 		Hardware::claw.move(127 * (master.get_digital(DIGITAL_L1) - master.get_digital(DIGITAL_L2)));
 
