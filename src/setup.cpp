@@ -20,14 +20,22 @@ void task() {
     }
 
     Hardware::cascade.move(-65);
-    while (!Hardware::cascadeZero.get_value()) pros::delay(5);
+    bool a = true;
+    while (!Hardware::cascadeZero.get_value()) {
+        if (pros::Task::notify_take(true, 0) > 0) {
+            a = false;
+            break;
+        }
+        pros::delay(5);
+    }
     Hardware::cascade.move(0);
 
     while (Hardware::cascade.get_actual_velocity()) pros::delay(100);
 
     Hardware::cascadeRotation.reset_position();
 
-    Hardware::cascadeState.store(Hardware::_CascadeState::ZEROED);
+    if (a) Hardware::cascadeState.store(Hardware::_CascadeState::ZEROED);
+    else Hardware::cascadeState.store(Hardware::_CascadeState::NOTZEROED);
 }
 pros::Task Hardware::zeroCascade() {
     return pros::Task(task, "Cascade Zeroing");

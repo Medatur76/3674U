@@ -122,6 +122,8 @@ void autonomous() {
 void opcontrol() {
 	pros::Controller master(pros::E_CONTROLLER_MASTER);
 
+	pros::Task zeroTask = NULL;
+
 	while (true) {
 		// Arcade control scheme aka witchcraft incarnate DO NOT TOUCH
 		int turn = master.get_analog(ANALOG_LEFT_Y);    // Gets amount forward/backward from left joystick (dont ask)
@@ -143,9 +145,11 @@ void opcontrol() {
 			if (up) up = rotation < CASCADEMAXROTATION - CASCADEROTATIONMARGIN;
 		}
 
-		if (state != Hardware::_CascadeState::ZEROING) {
-			if (master.get_digital(DIGITAL_B)) Hardware::zeroCascade();
-			else Hardware::cascade.move(127 * (up - down));
+		if (state != Hardware::_CascadeState::ZEROING) Hardware::cascade.move(127 * (up - down));
+
+		if (master.get_digital(DIGITAL_B)) {
+			if (state == Hardware::_CascadeState::ZEROING) zeroTask.notify();
+			else zeroTask = Hardware::zeroCascade();
 		}
 
 		Hardware::claw.move(127 * (master.get_digital(DIGITAL_L1) - master.get_digital(DIGITAL_L2)));
